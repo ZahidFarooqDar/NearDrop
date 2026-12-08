@@ -21,6 +21,7 @@ export interface ChatMessage {
 export interface RelayStats { open: number; total: number; }
 
 export const MAX_SIZE = 100 * 1024 * 1024;
+export const MAX_RECENT_FILES = 5;
 export const MAX_CHAT_MESSAGES = 10;
 
 const ADJ = ['Blue', 'Red', 'Green', 'Golden', 'Silver', 'Coral', 'Amber', 'Violet'];
@@ -28,7 +29,6 @@ const ANIMAL = ['Fox', 'Owl', 'Panda', 'Otter', 'Falcon', 'Lynx', 'Heron', 'Koal
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
 // Signaling servers. Trystero uses these only to introduce two devices to each other.
-// Nostr relays (current default strategy):
 const NOSTR_RELAYS = [
   'wss://relay.damus.io',
   'wss://nos.lol',
@@ -37,7 +37,6 @@ const NOSTR_RELAYS = [
   'wss://offchain.pub',
   'wss://nostr.mom',
 ];
-// WebTorrent trackers (used instead if your installed Trystero version defaults to BitTorrent):
 const TRACKERS = [
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
@@ -45,7 +44,6 @@ const TRACKERS = [
   'wss://tracker.files.fm:7073/announce',
 ];
 
-// STUN finds your public address. TURN relays traffic when a direct connection is impossible.
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -73,7 +71,6 @@ function newTid() {
   return Array.from(r, b => b.toString(16).padStart(2, '0')).join('');
 }
 
-// Works on plain HTTP too, where crypto.subtle is unavailable.
 async function hash(text: string): Promise<string> {
   if (globalThis.crypto?.subtle) {
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -90,7 +87,6 @@ async function hash(text: string): Promise<string> {
   return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') + '0000';
 }
 
-/** Reads how many signaling sockets are open (works if the installed Trystero exposes them). */
 function relayStats(): RelayStats | null {
   const T: any = Trystero;
   const fn = T.getRelaySockets ?? T.getTrackerSockets;
@@ -103,7 +99,7 @@ function relayStats(): RelayStats | null {
 
 @Injectable({ providedIn: 'root' })
 export class TransferService {
-  readonly me = { name: `${pick(ADJ)} ${pick(ANIMAL)}`, kind: detectKind() };
+  readonly me = { name: `${pick(ADJ)}${pick(ANIMAL)}`, kind: detectKind() };
   readonly peers = signal<Peer[]>([]);
   readonly offers = signal<Offer[]>([]);
   readonly transfers = signal<Transfer[]>([]);
@@ -111,11 +107,8 @@ export class TransferService {
   readonly status = signal<'idle' | 'connecting' | 'ready' | 'error'>('idle');
   readonly roomName = signal('');
   readonly message = signal('');
-  /** true when we have been in a room for a while without finding anyone */
   readonly slow = signal(false);
-  /** signaling server connection stats, or null if unknown */
   readonly relays = signal<RelayStats | null>(null);
-  /** recent events, shown in the Connection details panel */
   readonly log = signal<string[]>([]);
 
   private room: any;
@@ -129,7 +122,7 @@ export class TransferService {
   private msgTimer?: any;
   private wakeLock: any;
   private outgoing = new Map<string, { file: File; peerId: string }>();
-  private incoming = new Map<string, string>(); // transfer id -> peer id we accepted from
+  private incoming = new Map<string, string>();
 
   notify(text: string) {
     this.message.set(text);
@@ -140,12 +133,11 @@ export class TransferService {
   private note(text: string) {
     console.log('[NearDrop]', text);
     const t = new Date().toLocaleTimeString();
-    this.log.update(l => [...l.slice(-24), `${t}  ${text}`]);
+    this.log.update(l => [...l.slice(-24), `${t}${text}`]);
   }
 
   // ---------- discovery ----------
 
-  /** Same Wi-Fi: devices that share a public IP end up in the same room. */
   async joinNearby() {
     const token = ++this.token;
     this.teardown();
@@ -168,9 +160,8 @@ export class TransferService {
     this.connect('wifi-' + hex.slice(0, 20));
   }
 
-  /** Room code: both devices enter the same code. Most reliable mode. */
   join(roomId: string) {
-    if (this.room && this.roomName() === roomId) return; // already in this room
+    if (this.room && this.roomName() === roomId) return;
     this.token++;
     this.teardown();
     this.connect(roomId);
@@ -217,8 +208,10 @@ export class TransferService {
     this.peers.set([]);
     this.offers.set([]);
     this.messages.set([]);
-    this.transfers.update(l => l.map(t =>
-      t.state === 'waiting' || t.state === 'active' ? { ...t, state: 'failed' } : t));
+    for (const t of this.transfers()) {
+      if (t.url) URL.revokeObjectURL(t.url);
+    }
+    this.transfers.set([]);
     this.outgoing.clear();
     this.incoming.clear();
     this.updateWakeLock();
@@ -243,7 +236,7 @@ export class TransferService {
       appId: 'neardrop-app-2026',
       rtcConfig: { iceServers: ICE_SERVERS },
       relayUrls: NOSTR_RELAYS,
-      relayRedundancy: NOSTR_RELAYS.length, // use all of them, not a random subset
+      relayRedundancy: NOSTR_RELAYS.length,
       trackerUrls: TRACKERS,
     };
 
@@ -258,9 +251,8 @@ export class TransferService {
       return;
     }
     this.room = room;
-    this.note(`Joined room ${roomId} as ${this.me.name}`);
+    this.note(`Joined room ${roomId} as${this.me.name}`);
 
-    // This code needs the Trystero 0.24.x API. Newer versions return an object here, not an array.
     if (!Array.isArray(room.makeAction('hello'))) {
       try { room.leave(); } catch { /* ignore */ }
       this.room = undefined;
@@ -279,7 +271,6 @@ export class TransferService {
     this.sendReply = sendReply;
     this.sendChatAction = sendChat;
 
-    // Status becomes "ready" once at least one signaling server is reachable.
     const poll = () => {
       const s = relayStats();
       this.relays.set(s);
@@ -291,7 +282,6 @@ export class TransferService {
     poll();
     this.pollTimer = setInterval(poll, 1500);
 
-    // Re-announce ourselves regularly so a missed hello never leaves a device invisible.
     this.helloTimer = setInterval(() => { try { sendHello(this.me); } catch { /* ignore */ } }, 5000);
 
     clearTimeout(this.slowTimer);
@@ -391,9 +381,9 @@ export class TransferService {
     });
   }
 
-  // ---------- ephemeral chat (keeps last 10 messages only) ----------
+  // ---------- ephemeral chat (keeps last 10 messages per peer) ----------
 
-  sendMessage(rawText: string) {
+  sendMessage(rawText: string, targetPeerId?: string) {
     const text = rawText.trim().slice(0, 500);
     if (!text) return;
     if (!this.room || !this.sendChatAction) {
@@ -402,10 +392,14 @@ export class TransferService {
     }
     const id = newTid();
     try {
-      this.sendChatAction({ id, senderName: this.me.name, text });
+      if (targetPeerId) {
+        this.sendChatAction({ id, senderName: this.me.name, text }, targetPeerId);
+      } else {
+        this.sendChatAction({ id, senderName: this.me.name, text });
+      }
       this.appendChat({
         id,
-        peerId: 'me',
+        peerId: targetPeerId ?? 'all',
         peerName: this.me.name,
         text,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
@@ -416,15 +410,23 @@ export class TransferService {
     }
   }
 
-  clearChat() {
-    this.messages.set([]);
+  clearChat(peerId?: string) {
+    if (!peerId) {
+      this.messages.set([]);
+      return;
+    }
+    this.messages.update(list => list.filter(m => m.peerId !== peerId));
   }
 
   private appendChat(msg: ChatMessage) {
-    this.messages.update(list => [...list, msg].slice(-MAX_CHAT_MESSAGES));
+    this.messages.update(list => {
+      const peerMessages = [...list.filter(m => m.peerId === msg.peerId), msg].slice(-MAX_CHAT_MESSAGES);
+      const otherMessages = list.filter(m => m.peerId !== msg.peerId);
+      return [...otherMessages, ...peerMessages];
+    });
   }
 
-  // ---------- transfers ----------
+  // ---------- transfers (keeps up to 5 recent files per peer; oldest auto-removed) ----------
 
   send(peer: Peer, file: File) {
     if (!this.room) { this.notify('Not connected yet.'); return; }
@@ -432,10 +434,10 @@ export class TransferService {
     if (file.size === 0) { this.notify('That file is empty.'); return; }
     const id = newTid();
     this.outgoing.set(id, { file, peerId: peer.id });
-    this.transfers.update(l => [{
+    this.pushTransfer({
       id, peerId: peer.id, peerName: peer.name, name: file.name, size: file.size,
       dir: 'send', progress: 0, state: 'waiting',
-    }, ...l]);
+    });
     this.sendOffer({ id, name: file.name, size: file.size, type: file.type }, peer.id);
   }
 
@@ -444,18 +446,33 @@ export class TransferService {
     this.sendReply({ id: o.id, ok }, o.peerId);
     if (ok) {
       this.incoming.set(o.id, o.peerId);
-      this.transfers.update(l => [{
+      this.pushTransfer({
         id: o.id, peerId: o.peerId, peerName: o.peerName, name: o.name, size: o.size,
         dir: 'receive', progress: 0, state: 'waiting',
-      }, ...l]);
+      });
     }
+  }
+
+  /** Prepends the newest transfer for a peer and drops anything beyond the 5th file. */
+  private pushTransfer(item: Transfer) {
+    this.transfers.update(list => {
+      const forPeer = [item, ...list.filter(t => t.peerId === item.peerId)];
+      const keptForPeer = forPeer.slice(0, MAX_RECENT_FILES);
+      const evicted = forPeer.slice(MAX_RECENT_FILES);
+      for (const old of evicted) {
+        if (old.url) URL.revokeObjectURL(old.url);
+        this.outgoing.delete(old.id);
+        this.incoming.delete(old.id);
+      }
+      const others = list.filter(t => t.peerId !== item.peerId);
+      return [...keptForPeer, ...others];
+    });
   }
 
   private patch(id: string, changes: Partial<Transfer>) {
     this.transfers.update(l => l.map(t => (t.id === id ? { ...t, ...changes } : t)));
   }
 
-  /** Keeps the screen awake during a transfer so phones don't suspend the tab. */
   private async updateWakeLock() {
     const busy = this.transfers().some(t => t.state === 'active');
     try {
