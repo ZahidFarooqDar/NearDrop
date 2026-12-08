@@ -10,9 +10,19 @@ export interface Transfer {
   dir: 'send' | 'receive'; progress: number;
   state: 'waiting' | 'active' | 'done' | 'declined' | 'failed'; url?: string;
 }
+export interface ChatMessage {
+  id: string;
+  peerId: string;
+  peerName: string;
+  text: string;
+  time: string;
+  mine: boolean;
+}
 export interface RelayStats { open: number; total: number; }
 
 export const MAX_SIZE = 100 * 1024 * 1024;
+export const MAX_CHAT_MESSAGES = 10;
+
 const ADJ = ['Blue', 'Red', 'Green', 'Golden', 'Silver', 'Coral', 'Amber', 'Violet'];
 const ANIMAL = ['Fox', 'Owl', 'Panda', 'Otter', 'Falcon', 'Lynx', 'Heron', 'Koala'];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -36,8 +46,6 @@ const TRACKERS = [
 ];
 
 // STUN finds your public address. TURN relays traffic when a direct connection is impossible.
-// The Open Relay credentials are a free public demo: fine for testing. For a real site, create
-// your own free account (metered.ca or Cloudflare) and put your credentials here.
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
@@ -99,6 +107,7 @@ export class TransferService {
   readonly peers = signal<Peer[]>([]);
   readonly offers = signal<Offer[]>([]);
   readonly transfers = signal<Transfer[]>([]);
+  readonly messages = signal<ChatMessage[]>([]);
   readonly status = signal<'idle' | 'connecting' | 'ready' | 'error'>('idle');
   readonly roomName = signal('');
   readonly message = signal('');
@@ -112,6 +121,7 @@ export class TransferService {
   private room: any;
   private sendOffer: any;
   private sendReply: any;
+  private sendChatAction: any;
   private token = 0;
   private slowTimer?: any;
   private pollTimer?: any;
@@ -198,6 +208,7 @@ export class TransferService {
   private teardown() {
     try { this.room?.leave(); } catch { /* ignore */ }
     this.room = undefined;
+    this.sendChatAction = undefined;
     clearTimeout(this.slowTimer);
     clearInterval(this.pollTimer);
     clearInterval(this.helloTimer);
@@ -205,6 +216,7 @@ export class TransferService {
     this.relays.set(null);
     this.peers.set([]);
     this.offers.set([]);
+    this.messages.set([]);
     this.transfers.update(l => l.map(t =>
       t.state === 'waiting' || t.state === 'active' ? { ...t, state: 'failed' } : t));
     this.outgoing.clear();
@@ -262,8 +274,10 @@ export class TransferService {
     const [sendOffer, onOffer] = room.makeAction('offer');
     const [sendReply, onReply] = room.makeAction('reply');
     const [sendFile, onFile, onProgress] = room.makeAction('file');
+    const [sendChat, onChat] = room.makeAction('chat');
     this.sendOffer = sendOffer;
     this.sendReply = sendReply;
+    this.sendChatAction = sendChat;
 
     // Status becomes "ready" once at least one signaling server is reachable.
     const poll = () => {
@@ -308,6 +322,21 @@ export class TransferService {
       if (!this.peers().some(p => p.id === id)) this.note(`Found device: ${name}`);
       this.peers.update(l => [...l.filter(p => p.id !== id), { id, name, kind }]);
       this.slow.set(false);
+    });
+
+    onChat((payload: any, id: string) => {
+      const rawText = String(payload?.text ?? '').trim();
+      if (!rawText) return;
+      const peer = this.peers().find(p => p.id === id);
+      const senderName = String(payload?.senderName ?? peer?.name ?? 'Peer').slice(0, 40);
+      this.appendChat({
+        id: String(payload?.id ?? newTid()),
+        peerId: id,
+        peerName: senderName,
+        text: rawText.slice(0, 500),
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        mine: false,
+      });
     });
 
     onOffer((o: any, id: string) => {
@@ -360,6 +389,39 @@ export class TransferService {
       this.note('Received ' + String(meta.name ?? 'file'));
       this.updateWakeLock();
     });
+  }
+
+  // ---------- ephemeral chat (keeps last 10 messages only) ----------
+
+  sendMessage(rawText: string) {
+    const text = rawText.trim().slice(0, 500);
+    if (!text) return;
+    if (!this.room || !this.sendChatAction) {
+      this.notify('Connect to a room first to send messages.');
+      return;
+    }
+    const id = newTid();
+    try {
+      this.sendChatAction({ id, senderName: this.me.name, text });
+      this.appendChat({
+        id,
+        peerId: 'me',
+        peerName: this.me.name,
+        text,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        mine: true,
+      });
+    } catch {
+      this.notify('Could not send message.');
+    }
+  }
+
+  clearChat() {
+    this.messages.set([]);
+  }
+
+  private appendChat(msg: ChatMessage) {
+    this.messages.update(list => [...list, msg].slice(-MAX_CHAT_MESSAGES));
   }
 
   // ---------- transfers ----------

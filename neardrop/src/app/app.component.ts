@@ -10,7 +10,22 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     <div class="bg"></div>
     <main>
       <header>
-        <div class="logo"><i></i>NearDrop</div>
+        <div class="logo">
+          <svg class="brand-icon" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="ndGrad" x1="4" y1="4" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#8b7bff"/>
+                <stop offset="1" stop-color="#22d3ee"/>
+              </linearGradient>
+            </defs>
+            <rect width="40" height="40" rx="12" fill="url(#ndGrad)" fill-opacity="0.16"/>
+            <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="11.25" stroke="url(#ndGrad)" stroke-opacity="0.5" stroke-width="1.5"/>
+            <circle cx="20" cy="20" r="13" stroke="url(#ndGrad)" stroke-width="1.6" stroke-dasharray="4 3" opacity="0.75"/>
+            <circle cx="20" cy="20" r="8" stroke="url(#ndGrad)" stroke-width="1.8"/>
+            <path d="M16.5 23.5L23.5 16.5M23.5 16.5H17.5M23.5 16.5V22.5" stroke="#eef0ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span>NearDrop</span>
+        </div>
         <div class="me">You are <b>{{ svc.me.name }}</b></div>
       </header>
 
@@ -82,6 +97,38 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
         </p>
       </div>
 
+      <!-- Ephemeral P2P Chat (automatically keeps only the last 10 messages) -->
+      @if (svc.peers().length || svc.messages().length) {
+        <div class="card chat">
+          <div class="chat-hd">
+            <div>
+              <h3>Quick Chat</h3>
+              <span>Peer-to-peer · keeps only last 10 messages</span>
+            </div>
+            @if (svc.messages().length) {
+              <button class="mini" (click)="svc.clearChat()">Clear</button>
+            }
+          </div>
+
+          @if (svc.messages().length) {
+            <div class="chat-feed">
+              @for (m of svc.messages(); track m.id) {
+                <div class="msg" [class.mine]="m.mine">
+                  <div class="msg-meta">{{ m.mine ? 'You' : m.peerName }} · {{ m.time }}</div>
+                  <div class="msg-bubble">{{ m.text }}</div>
+                </div>
+              }
+            </div>
+          }
+
+          <div class="chat-bar">
+            <input maxlength="500" placeholder="Send a quick note or link to connected devices…"
+                   [value]="chatDraft" (input)="onChatInput($event)" (keyup.enter)="submitChat()">
+            <button class="pri" [disabled]="!chatDraft.trim() || !svc.peers().length" (click)="submitChat()">Send</button>
+          </div>
+        </div>
+      }
+
       @if (svc.slow() && !svc.peers().length) {
         <div class="card help">
           <h3>Not finding anything?</h3>
@@ -123,7 +170,45 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
         </div>
       </details>
 
-      <p class="foot">Encrypted in transit. Files are sent directly between devices whenever the network allows it.</p>
+      <!-- How to use & FAQ -->
+      <details class="card diag">
+        <summary>How to use &amp; FAQ</summary>
+        <div class="faq-list">
+          <div class="faq-item">
+            <b>How do I send a file or message?</b>
+            <p>Open NearDrop on both devices. Either stay on <b>Same Wi-Fi</b> or switch to <b>Room code</b> and share the link/code. Tap a radar icon (or drag &amp; drop a file onto it) to send up to 100 MB, or use <b>Quick Chat</b> to share text and links.</p>
+          </div>
+          <div class="faq-item">
+            <b>Are my files and messages stored on a server?</b>
+            <p>No. Transfers and chat messages travel directly browser-to-browser via encrypted WebRTC data channels. Chat automatically deletes anything older than the last 10 messages and clears completely when you leave.</p>
+          </div>
+          <div class="faq-item">
+            <b>Why don’t devices appear on Same Wi-Fi?</b>
+            <p>Public, office, or hotel Wi-Fi networks often enable client isolation, or devices may use VPNs/Private Relay. Switch to <b>Room code</b> and join the same code to connect across any network.</p>
+          </div>
+          <div class="faq-item">
+            <b>What is the maximum file size?</b>
+            <p>Each transfer supports up to <b>100 MB</b> so mobile and desktop browsers stay fast and stable without running out of memory.</p>
+          </div>
+        </div>
+      </details>
+
+      <!-- Developer & Custom Website Contact -->
+      <div class="card dev">
+        <div class="dev-info">
+          <span class="badge">Built by Zahid Farooq</span>
+          <h3>Need a custom web app or website?</h3>
+          <p>Looking to build a modern website, SaaS product, or real-time web application? Explore my portfolio or reach out directly.</p>
+        </div>
+        <div class="btns">
+          <a class="pri" href="https://zahidfarooq.netlify.app/" target="_blank" rel="noopener noreferrer">Portfolio &amp; Contact</a>
+        </div>
+      </div>
+
+      <p class="foot">
+        Encrypted in transit. Files are sent directly between devices whenever the network allows it ·
+        <a href="https://zahidfarooq.netlify.app/" target="_blank" rel="noopener noreferrer">zahidfarooq.netlify.app</a>
+      </p>
     </main>
 
     @if (svc.message()) { <div class="toast" role="status">{{ svc.message() }}</div> }
@@ -137,15 +222,16 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
       radial-gradient(60% 55% at 50% 105%, #b5238f 0, transparent 58%), #0b0d1f; }
     main { max-width: 720px; margin: 0 auto; padding: 20px 16px 40px; }
     header { display: flex; justify-content: space-between; align-items: center; }
-    .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; }
-    .logo i { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(135deg, #8b7bff, #22d3ee); box-shadow: 0 0 0 5px rgba(139,123,255,.25); }
+    .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -.3px; }
+    .brand-icon { width: 32px; height: 32px; flex: none; filter: drop-shadow(0 4px 12px rgba(124,92,255,.35)); }
     .me { font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.09); }
     .hero { text-align: center; margin: 30px 0 18px; }
     h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.5px; }
     .hero p { margin: 0 auto; max-width: 480px; color: #bcc1e4; line-height: 1.5; }
     .tabs { display: flex; gap: 8px; justify-content: center; margin: 18px 0; }
-    button, .pri { font: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: inherit; padding: 9px 16px; border-radius: 12px; text-decoration: none; transition: background .15s, filter .15s; }
+    button, .pri { font: inherit; cursor: pointer; border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.08); color: inherit; padding: 9px 16px; border-radius: 12px; text-decoration: none; transition: background .15s, filter .15s; display: inline-flex; align-items: center; justify-content: center; }
     button:hover { background: rgba(255,255,255,.16); }
+    button.mini { padding: 4px 10px; font-size: 12px; border-radius: 8px; }
     .tabs .on, .pri { background: linear-gradient(135deg, #7c5cff, #1fb6e0); border-color: transparent; font-weight: 600; }
     .pri:hover, .tabs .on:hover { filter: brightness(1.12); background: linear-gradient(135deg, #7c5cff, #1fb6e0); }
     button:disabled { cursor: not-allowed; opacity: .55; filter: none; }
@@ -177,6 +263,20 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .peer:hover .av { transform: scale(1.12); }
     .pn { font-size: 12px; background: rgba(0,0,0,.4); padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
     .hint { text-align: center; color: #bcc1e4; margin: 12px 0 4px; font-size: 14px; }
+
+    /* Chat styles */
+    .chat-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .chat-hd h3 { margin: 0; font-size: 16px; }
+    .chat-hd span { font-size: 12px; color: #bcc1e4; }
+    .chat-feed { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; padding: 4px 2px 10px; }
+    .msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 85%; }
+    .msg.mine { align-self: flex-end; align-items: flex-end; }
+    .msg-meta { font-size: 11px; color: #9ea5cf; margin-bottom: 3px; padding: 0 4px; }
+    .msg-bubble { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); padding: 8px 12px; border-radius: 14px 14px 14px 4px; font-size: 14px; line-height: 1.4; word-break: break-word; }
+    .msg.mine .msg-bubble { background: linear-gradient(135deg, rgba(124,92,255,.45), rgba(31,182,224,.45)); border-color: rgba(124,92,255,.5); border-radius: 14px 14px 4px 14px; }
+    .chat-bar { display: flex; gap: 8px; }
+    .chat-bar input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: inherit; }
+
     .help h3, .list h3 { margin: 0 0 10px; font-size: 16px; }
     .help { border-color: #e0a526; }
     .why { margin: 0 0 8px; font-weight: 600; font-size: 14px; }
@@ -189,13 +289,27 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); overflow: hidden; }
     .bar i { display: block; height: 100%; background: linear-gradient(90deg, #7c5cff, #22d3ee); transition: width .2s; }
     .diag { font-size: 13px; padding: 12px 16px; }
-    .diag summary { cursor: pointer; color: #bcc1e4; }
+    .diag summary { cursor: pointer; color: #bcc1e4; font-weight: 600; }
     .kv { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.07); }
     .kv span { color: #bcc1e4; }
     .kv b { font-weight: 600; text-align: right; word-break: break-all; }
     .log { margin-top: 8px; max-height: 160px; overflow: auto; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #bcc1e4; }
-    .foot { text-align: center; color: #8d92b8; font-size: 13px; margin-top: 22px; }
-    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1b1f3d; border: 1px solid #7c5cff; padding: 11px 18px; border-radius: 14px; max-width: 90%; }
+
+    /* FAQ & Developer section */
+    .faq-list { margin-top: 10px; display: flex; flex-direction: column; gap: 10px; }
+    .faq-item { padding-top: 10px; border-top: 1px solid rgba(255,255,255,.08); }
+    .faq-item b { display: block; color: #eef0ff; margin-bottom: 4px; font-size: 14px; }
+    .faq-item p { margin: 0; color: #bcc1e4; line-height: 1.5; font-size: 13px; }
+    .dev { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; border-color: rgba(34,211,238,.28); }
+    .dev-info { flex: 1; min-width: 220px; }
+    .badge { display: inline-block; font-size: 11px; font-weight: 600; color: #22d3ee; background: rgba(34,211,238,.12); padding: 3px 9px; border-radius: 99px; margin-bottom: 6px; }
+    .dev h3 { margin: 0 0 4px; font-size: 16px; }
+    .dev p { margin: 0; font-size: 13px; color: #bcc1e4; line-height: 1.45; }
+
+    .foot { text-align: center; color: #8d92b8; font-size: 13px; margin-top: 22px; line-height: 1.5; }
+    .foot a { color: #bcc1e4; text-decoration: underline; }
+    .foot a:hover { color: #22d3ee; }
+    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1b1f3d; border: 1px solid #7c5cff; padding: 11px 18px; border-radius: 14px; max-width: 90%; z-index: 20; }
     @media (prefers-reduced-motion: reduce) { .sweep, .you { animation: none; } }
   `]
 })
@@ -203,6 +317,7 @@ export class AppComponent implements OnInit, OnDestroy {
   svc = inject(TransferService);
   mode = signal<'nearby' | 'code'>('nearby');
   code = '';
+  chatDraft = '';
   private target?: Peer;
   @ViewChild('fi') fi!: ElementRef<HTMLInputElement>;
 
@@ -234,6 +349,16 @@ export class AppComponent implements OnInit, OnDestroy {
 
   onCodeInput(e: Event) {
     this.code = (e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  onChatInput(e: Event) {
+    this.chatDraft = (e.target as HTMLInputElement).value;
+  }
+
+  submitChat() {
+    if (!this.chatDraft.trim()) return;
+    this.svc.sendMessage(this.chatDraft);
+    this.chatDraft = '';
   }
 
   /** True when we are already connected to the code currently typed in the box. */
