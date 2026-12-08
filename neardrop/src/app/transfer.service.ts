@@ -141,19 +141,21 @@ export class TransferService {
     this.teardown();
     this.status.set('connecting');
     this.roomName.set('');
+    let hex: string;
     try {
       const ip = await this.publicIp();
       if (token !== this.token) return;
-      const hex = await hash('neardrop:' + ip);
+      hex = await hash('neardrop:' + ip);
       if (token !== this.token) return;
       this.note('Same Wi-Fi mode, public IP detected');
-      this.connect('wifi-' + hex.slice(0, 20));
     } catch {
       if (token !== this.token) return;
       this.status.set('error');
       this.note('Could not detect public IP');
       this.notify("Couldn't detect your network. Use a room code instead.");
+      return;
     }
+    this.connect('wifi-' + hex.slice(0, 20));
   }
 
   /** Room code: both devices enter the same code. Most reliable mode. */
@@ -211,6 +213,17 @@ export class TransferService {
   }
 
   private connect(roomId: string) {
+    try {
+      this.connectInner(roomId);
+    } catch (e) {
+      console.error('[NearDrop] connect failed', e);
+      this.status.set('error');
+      this.note('Setup error: ' + e + '. If it mentions "not iterable", run: npm i trystero@0.24.0 --save-exact');
+      this.notify('Connection setup failed. See Connection details.');
+    }
+  }
+
+  private connectInner(roomId: string) {
     this.roomName.set(roomId);
     this.status.set('connecting');
 
@@ -234,6 +247,16 @@ export class TransferService {
     }
     this.room = room;
     this.note(`Joined room ${roomId} as ${this.me.name}`);
+
+    // This code needs the Trystero 0.24.x API. Newer versions return an object here, not an array.
+    if (!Array.isArray(room.makeAction('hello'))) {
+      try { room.leave(); } catch { /* ignore */ }
+      this.room = undefined;
+      this.status.set('error');
+      this.note('Wrong Trystero version installed. Run: npm i trystero@0.24.0 --save-exact');
+      this.notify('Incompatible Trystero version. See Connection details.');
+      return;
+    }
 
     const [sendHello, onHello] = room.makeAction('hello');
     const [sendOffer, onOffer] = room.makeAction('offer');
