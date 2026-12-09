@@ -28,31 +28,43 @@ const ADJ = ['Blue', 'Red', 'Green', 'Golden', 'Silver', 'Coral', 'Amber', 'Viol
 const ANIMAL = ['Fox', 'Owl', 'Panda', 'Otter', 'Falcon', 'Lynx', 'Heron', 'Koala'];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-// Signaling servers. Trystero uses these only to introduce two devices to each other.
+// Fast, high-uptime Nostr relays for rapid WebRTC signaling
 const NOSTR_RELAYS = [
   'wss://relay.damus.io',
   'wss://nos.lol',
   'wss://relay.primal.net',
-  'wss://relay.snort.social',
-  'wss://offchain.pub',
-  'wss://nostr.mom',
+  'wss://nostr.wine',
+  'wss://relay.nostr.band',
 ];
+
 const TRACKERS = [
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
   'wss://tracker.btorrent.xyz',
-  'wss://tracker.files.fm:7073/announce',
 ];
 
+// Multi-port STUN + TCP/UDP TURN fallback for Laptop <-> Phone NAT & Firewall traversal
 const ICE_SERVERS: RTCIceServer[] = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
-  { urls: 'stun:global.stun.twilio.com:3478' },
+  { urls: 'stun:stun2.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
   {
     urls: [
       'turn:openrelay.metered.ca:80',
       'turn:openrelay.metered.ca:443',
       'turn:openrelay.metered.ca:443?transport=tcp',
+      'turns:openrelay.metered.ca:443?transport=tcp',
+    ],
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: [
+      'turn:a.relay.metered.ca:80',
+      'turn:a.relay.metered.ca:80?transport=tcp',
+      'turn:a.relay.metered.ca:443',
+      'turns:a.relay.metered.ca:443?transport=tcp',
     ],
     username: 'openrelayproject',
     credential: 'openrelayproject',
@@ -99,7 +111,7 @@ function relayStats(): RelayStats | null {
 
 @Injectable({ providedIn: 'root' })
 export class TransferService {
-  readonly me = { name: `${pick(ADJ)}${pick(ANIMAL)}`, kind: detectKind() };
+  readonly me = { name: `${pick(ADJ)} ${pick(ANIMAL)}`, kind: detectKind() };
   readonly peers = signal<Peer[]>([]);
   readonly offers = signal<Offer[]>([]);
   readonly transfers = signal<Transfer[]>([]);
@@ -133,7 +145,7 @@ export class TransferService {
   private note(text: string) {
     console.log('[NearDrop]', text);
     const t = new Date().toLocaleTimeString();
-    this.log.update(l => [...l.slice(-24), `${t}${text}`]);
+    this.log.update(l => [...l.slice(-24), `${t}  ${text}`]);
   }
 
   // ---------- discovery ----------
@@ -234,9 +246,12 @@ export class TransferService {
 
     const config: any = {
       appId: 'neardrop-app-2026',
-      rtcConfig: { iceServers: ICE_SERVERS },
+      rtcConfig: {
+        iceServers: ICE_SERVERS,
+        iceCandidatePoolSize: 4,
+      },
       relayUrls: NOSTR_RELAYS,
-      relayRedundancy: NOSTR_RELAYS.length,
+      relayRedundancy: 3,
       trackerUrls: TRACKERS,
     };
 
@@ -251,7 +266,7 @@ export class TransferService {
       return;
     }
     this.room = room;
-    this.note(`Joined room ${roomId} as${this.me.name}`);
+    this.note(`Joined room ${roomId} as ${this.me.name} (${this.me.kind})`);
 
     if (!Array.isArray(room.makeAction('hello'))) {
       try { room.leave(); } catch { /* ignore */ }
@@ -280,9 +295,12 @@ export class TransferService {
       }
     };
     poll();
-    this.pollTimer = setInterval(poll, 1500);
+    this.pollTimer = setInterval(poll, 1200);
 
-    this.helloTimer = setInterval(() => { try { sendHello(this.me); } catch { /* ignore */ } }, 5000);
+    // Broadcast presence every 3 seconds so laptop/phone never miss each other
+    this.helloTimer = setInterval(() => {
+      try { sendHello(this.me); } catch { /* ignore */ }
+    }, 3000);
 
     clearTimeout(this.slowTimer);
     this.slowTimer = setTimeout(() => {
@@ -293,8 +311,12 @@ export class TransferService {
     }, 15000);
 
     room.onPeerJoin((id: string) => {
-      this.note('Direct connection opened with ' + id.slice(0, 6));
-      sendHello(this.me, id);
+      this.note('WebRTC peer channel opened with ' + id.slice(0, 6));
+      // Multi-burst hello handshake ensures slow-opening desktop channels receive identity
+      const greet = () => { try { sendHello(this.me, id); } catch { /* ignore */ } };
+      greet();
+      setTimeout(greet, 600);
+      setTimeout(greet, 1800);
     });
 
     room.onPeerLeave((id: string) => {
@@ -309,7 +331,12 @@ export class TransferService {
     onHello((d: any, id: string) => {
       const name = String(d?.name ?? 'Unknown').slice(0, 40);
       const kind: Kind = d?.kind === 'phone' || d?.kind === 'tablet' ? d.kind : 'laptop';
-      if (!this.peers().some(p => p.id === id)) this.note(`Found device: ${name}`);
+      const isNew = !this.peers().some(p => p.id === id);
+      if (isNew) {
+        this.note(`Found ${kind}: ${name}`);
+        // Immediately reply so the sender discovers us without waiting for the interval
+        try { sendHello(this.me, id); } catch { /* ignore */ }
+      }
       this.peers.update(l => [...l.filter(p => p.id !== id), { id, name, kind }]);
       this.slow.set(false);
     });
@@ -453,7 +480,6 @@ export class TransferService {
     }
   }
 
-  /** Prepends the newest transfer for a peer and drops anything beyond the 5th file. */
   private pushTransfer(item: Transfer) {
     this.transfers.update(list => {
       const forPeer = [item, ...list.filter(t => t.peerId === item.peerId)];
