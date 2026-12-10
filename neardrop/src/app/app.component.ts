@@ -356,12 +356,14 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
               <div #chatScroll class="chat-stream">
                 @if (activePeerMessages().length) {
-                  @for (m of activePeerMessages(); track m.id) {
-                    <div class="msg" [class.mine]="m.mine">
-                      <div class="msg-meta">{{ m.mine ? 'You' : m.peerName }} · {{ m.time }}</div>
-                      <div class="msg-bubble">{{ m.text }}</div>
-                    </div>
-                  }
+                  <div class="chat-stream-inner">
+                    @for (m of activePeerMessages(); track m.id) {
+                      <div class="msg" [class.mine]="m.mine">
+                        <div class="msg-meta">{{ m.mine ? 'You' : m.peerName }} · {{ m.time }}</div>
+                        <div class="msg-bubble">{{ m.text }}</div>
+                      </div>
+                    }
+                  </div>
                 } @else {
                   <div class="chat-empty">
                     <p>No messages with <b>{{ peer.name }}</b> yet.</p>
@@ -372,7 +374,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
               <div class="chat-composer">
                 <input maxlength="500" placeholder="Type a message to {{ peer.name }}…"
-                       [value]="chatDraft" (input)="onChatInput($event)" (keyup.enter)="submitChat()">
+                       [value]="chatDraft" (input)="onChatInput($event)" (focus)="onChatFocus()" (keyup.enter)="submitChat()">
                 <button class="pri" [disabled]="!chatDraft.trim()" (click)="submitChat()">Send</button>
               </div>
             </div>
@@ -437,16 +439,16 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .hint { text-align: center; color: #bcc1e4; margin: 12px 0 4px; font-size: 14px; }
 
     /* Slide-out Hamburger Drawer */
-    .drawer-backdrop { position: fixed; inset: 0; background: rgba(6, 8, 22, 0.72); backdrop-filter: blur(8px); z-index: 55; display: flex; justify-content: flex-end; animation: fadeIn .15s ease-out; }
-    .drawer { width: min(360px, 90vw); height: 100%; background: #12152e; border-left: 1px solid rgba(124, 92, 255, 0.35); display: flex; flex-direction: column; box-shadow: -16px 0 48px rgba(0,0,0,.6); animation: slideLeft .18s ease-out; }
+    .drawer-backdrop { position: fixed; inset: 0; background: rgba(6, 8, 22, 0.72); backdrop-filter: blur(8px); z-index: 55; display: flex; justify-content: flex-end; overscroll-behavior: contain; }
+    .drawer { width: min(360px, 90vw); height: 100%; height: 100dvh; background: #12152e; border-left: 1px solid rgba(124, 92, 255, 0.35); display: flex; flex-direction: column; box-shadow: -16px 0 48px rgba(0,0,0,.6); animation: slideLeft .18s ease-out; }
     @keyframes slideLeft { from { transform: translateX(100%); } to { transform: translateX(0); } }
-    .drawer-hd { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .drawer-hd { display: flex; justify-content: space-between; align-items: center; padding: 16px; border-bottom: 1px solid rgba(255,255,255,.1); flex: none; }
     .close-btn { width: 34px; height: 34px; padding: 0; border-radius: 10px; font-size: 15px; }
-    .drawer-nav { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .drawer-nav { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-bottom: 1px solid rgba(255,255,255,.08); flex: none; }
     .drawer-nav button, .drawer-nav a { justify-content: flex-start; text-align: left; padding: 10px 14px; font-size: 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid transparent; color: #eef0ff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
     .drawer-nav button:hover, .drawer-nav a:hover { background: rgba(255,255,255,.1); }
     .drawer-nav button.active { background: rgba(124, 92, 255, 0.22); border-color: rgba(124, 92, 255, 0.55); font-weight: 600; }
-    .drawer-body { flex: 1; overflow-y: auto; padding: 16px; font-size: 13px; }
+    .drawer-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; font-size: 13px; overscroll-behavior: contain; }
     .faq-list { display: flex; flex-direction: column; gap: 12px; }
     .faq-item { padding-bottom: 12px; border-bottom: 1px solid rgba(255,255,255,.08); }
     .faq-item b { display: block; color: #eef0ff; margin-bottom: 4px; font-size: 14px; }
@@ -465,33 +467,32 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .main-chat-hd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
     .main-chat-hd h3 { margin: 0; font-size: 16px; }
     .main-chat-hd span { font-size: 12px; color: #bcc1e4; }
-    .main-chat-feed { display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto; padding: 4px 2px 10px; scroll-behavior: smooth; }
+    .main-chat-feed { display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto; padding: 4px 2px 10px; overscroll-behavior: contain; }
     .chat-bar { display: flex; gap: 8px; }
-    .chat-bar input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: inherit; }
+    .chat-bar input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.25); color: inherit; }
 
-    /* Popup Modal (Files & Maximized Chat) */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(6, 8, 22, 0.78); backdrop-filter: blur(10px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; animation: fadeIn .16s ease-out; }
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    .modal-card { width: 100%; max-width: 560px; max-height: 88vh; background: #131631; border: 1px solid rgba(124, 92, 255, 0.45); border-radius: 22px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); display: flex; flex-direction: column; overflow: hidden; transition: max-width .2s ease, height .2s ease; }
-    .modal-card.chat-max { max-width: 680px; height: 84vh; }
-    .modal-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; background: rgba(255, 255, 255, 0.04); border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
-    .back-btn { padding: 7px 12px; font-size: 13px; border-radius: 10px; background: rgba(255,255,255,.08); }
+    /* Popup Modal (Files & Maximized Chat — Stabilized for Mobile) */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(6, 8, 22, 0.82); backdrop-filter: blur(8px); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 14px; overscroll-behavior: contain; touch-action: none; }
+    .modal-card { width: 100%; max-width: 560px; max-height: 86dvh; background: #131631; border: 1px solid rgba(124, 92, 255, 0.45); border-radius: 22px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65); display: flex; flex-direction: column; overflow: hidden; touch-action: auto; }
+    .modal-card.chat-max { max-width: 680px; height: 82dvh; }
+    .modal-hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: rgba(255, 255, 255, 0.04); border-bottom: 1px solid rgba(255, 255, 255, 0.1); flex: none; }
+    .back-btn { padding: 7px 12px; font-size: 13px; border-radius: 10px; background: rgba(255,255,255,.08); flex: none; }
     .peer-title { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
     .peer-title div { display: flex; flex-direction: column; min-width: 0; }
     .peer-title b { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .peer-title span { font-size: 12px; color: #35d07f; }
     .peer-badge { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 18px; background: hsl(var(--h), 70%, 52%); flex: none; }
-    .switch-btn { padding: 7px 13px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
+    .switch-btn { padding: 7px 13px; font-size: 13px; border-radius: 10px; white-space: nowrap; flex: none; }
     .pill-alert { background: #eef0ff; color: #131631; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 99px; }
 
-    .modal-offer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: rgba(124, 92, 255, 0.18); border: 1px solid #7c5cff; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; }
-    .modal-offer.chat-offer-banner { margin: 10px 14px 0; padding: 9px 12px; }
+    .modal-offer { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: rgba(124, 92, 255, 0.18); border: 1px solid #7c5cff; border-radius: 14px; padding: 12px 14px; margin-bottom: 14px; flex: none; }
+    .modal-offer.chat-offer-banner { margin: 8px 12px 0; padding: 8px 12px; }
     .mo-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
     .mo-tag { font-size: 11px; font-weight: 600; color: #22d3ee; text-transform: uppercase; letter-spacing: .4px; }
     .mo-info b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .mo-info span { font-size: 12px; color: #bcc1e4; }
 
-    .modal-body { flex: 1; overflow-y: auto; padding: 16px; }
+    .modal-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; overscroll-behavior: contain; }
     .drop-zone { border: 1.5px dashed rgba(34, 211, 238, 0.5); background: rgba(34, 211, 238, 0.06); border-radius: 16px; padding: 22px 16px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 6px; transition: background .15s, border-color .15s; }
     .drop-zone:hover { background: rgba(34, 211, 238, 0.12); border-color: #22d3ee; }
     .dz-icon { font-size: 28px; }
@@ -504,19 +505,35 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .recent-hd span { font-size: 11px; color: #9ea5cf; }
     .empty-state { text-align: center; padding: 22px 12px; font-size: 13px; color: #9ea5cf; background: rgba(255,255,255,.03); border-radius: 12px; }
 
-    .chat-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-    .chat-subbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 16px; background: rgba(0, 0, 0, 0.2); border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; color: #9ea5cf; }
-    .chat-stream { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; scroll-behavior: smooth; }
-    .chat-empty { margin: auto; text-align: center; max-width: 300px; color: #bcc1e4; }
+    /* Chat Stream — Renders First Message Immediately & Prevents Shaking */
+    .chat-body { display: flex; flex-direction: column; padding: 0; overflow: hidden; min-height: 0; }
+    .chat-subbar { display: flex; justify-content: space-between; align-items: center; padding: 7px 14px; background: rgba(0, 0, 0, 0.25); border-bottom: 1px solid rgba(255,255,255,.06); font-size: 12px; color: #9ea5cf; flex: none; }
+    .chat-stream { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+    .chat-stream-inner { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100%; gap: 10px; }
+    .chat-empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; max-width: 300px; margin: 0 auto; color: #bcc1e4; }
     .chat-empty p { margin: 0 0 6px; font-size: 15px; }
     .chat-empty span { font-size: 12px; color: #8d92b8; line-height: 1.4; display: block; }
-    .msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 82%; }
+    .msg { display: flex; flex-direction: column; align-items: flex-start; max-width: 84%; flex: none; }
     .msg.mine { align-self: flex-end; align-items: flex-end; }
     .msg-meta { font-size: 11px; color: #9ea5cf; margin-bottom: 3px; padding: 0 4px; }
     .msg-bubble { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.12); padding: 9px 13px; border-radius: 16px 16px 16px 4px; font-size: 14px; line-height: 1.45; word-break: break-word; }
     .msg.mine .msg-bubble { background: linear-gradient(135deg, rgba(124,92,255,.55), rgba(31,182,224,.5)); border-color: rgba(124,92,255,.65); border-radius: 16px 16px 4px 16px; }
-    .chat-composer { display: flex; gap: 8px; padding: 12px 16px; background: rgba(255,255,255,.04); border-top: 1px solid rgba(255,255,255,.1); }
-    .chat-composer input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.3); color: inherit; }
+    .chat-composer { display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #161938; border-top: 1px solid rgba(255,255,255,.1); flex: none; }
+    .chat-composer input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.2); background: rgba(0,0,0,.35); color: inherit; }
+
+    /* Mobile Full-Screen Lock — Eliminates Shaking & Keyboard Overlap */
+    @media (max-width: 640px) {
+      .modal-backdrop { padding: 0; align-items: stretch; }
+      .modal-card, .modal-card.chat-max {
+        max-width: 100%;
+        width: 100%;
+        height: 100dvh;
+        max-height: 100dvh;
+        border-radius: 0;
+        border: 0;
+      }
+      .me { max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    }
 
     .help h3, .list h3 { margin: 0 0 10px; font-size: 16px; }
     .help { border-color: #e0a526; }
@@ -577,6 +594,10 @@ export class AppComponent implements OnInit, OnDestroy {
   });
 
   private target?: Peer;
+  private onViewportResize = () => {
+    this.scrollChatToBottom();
+  };
+
   @ViewChild('fi') fi!: ElementRef<HTMLInputElement>;
   @ViewChild('chatScroll') chatScroll?: ElementRef<HTMLDivElement>;
   @ViewChild('mainChatScroll') mainChatScroll?: ElementRef<HTMLDivElement>;
@@ -588,7 +609,7 @@ export class AppComponent implements OnInit, OnDestroy {
       const tab = this.modalTab();
       const peer = this.activePeer();
       if (allMsgs.length >= 0) {
-        queueMicrotask(() => {
+        requestAnimationFrame(() => {
           this.scrollMainChatToBottom();
           if (peer && tab === 'chat' && peerMsgs.length >= 0) {
             this.scrollChatToBottom();
@@ -599,6 +620,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit() {
+    window.visualViewport?.addEventListener('resize', this.onViewportResize);
     const room = new URLSearchParams(location.search).get('room');
     if (room) {
       this.mode.set('code');
@@ -609,25 +631,32 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
-  ngOnDestroy() { this.svc.leave(); }
+  ngOnDestroy() {
+    window.visualViewport?.removeEventListener('resize', this.onViewportResize);
+    this.svc.leave();
+  }
 
   openPeerModal(p: Peer, tab: 'files' | 'chat' = 'files') {
     this.selectedPeerId.set(p.id);
     this.modalTab.set(tab);
     if (tab === 'chat') {
-      setTimeout(() => this.scrollChatToBottom(), 20);
+      requestAnimationFrame(() => this.scrollChatToBottom());
     }
   }
 
   switchModalTab(tab: 'files' | 'chat') {
     this.modalTab.set(tab);
     if (tab === 'chat') {
-      setTimeout(() => this.scrollChatToBottom(), 20);
+      requestAnimationFrame(() => this.scrollChatToBottom());
     }
   }
 
   closeModal() {
     this.selectedPeerId.set(null);
+  }
+
+  onChatFocus() {
+    setTimeout(() => this.scrollChatToBottom(), 120);
   }
 
   private scrollChatToBottom() {
@@ -682,7 +711,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (!peer || !this.chatDraft.trim()) return;
     this.svc.sendMessage(this.chatDraft, peer.id);
     this.chatDraft = '';
-    setTimeout(() => this.scrollChatToBottom(), 10);
+    requestAnimationFrame(() => this.scrollChatToBottom());
   }
 
   submitMainChat() {
@@ -694,7 +723,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.svc.sendMessage(this.mainChatDraft);
     }
     this.mainChatDraft = '';
-    setTimeout(() => this.scrollMainChatToBottom(), 10);
+    requestAnimationFrame(() => this.scrollMainChatToBottom());
   }
 
   isJoined() {
