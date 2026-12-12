@@ -24,6 +24,7 @@ export const MAX_SIZE = 100 * 1024 * 1024;
 export const MAX_RECENT_FILES = 5;
 export const MAX_CHAT_MESSAGES = 10;
 
+const NAME_STORAGE_KEY = 'neardrop_device_name';
 const ADJ = ['Blue', 'Red', 'Green', 'Golden', 'Silver', 'Coral', 'Amber', 'Violet'];
 const ANIMAL = ['Fox', 'Owl', 'Panda', 'Otter', 'Falcon', 'Lynx', 'Heron', 'Koala'];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -78,6 +79,14 @@ function detectKind(): Kind {
   return 'laptop';
 }
 
+function loadInitialName(): string {
+  try {
+    const saved = localStorage.getItem(NAME_STORAGE_KEY)?.replace(/\s+/g, ' ').trim();
+    if (saved) return saved.slice(0, 24);
+  } catch { /* ignore storage restrictions */ }
+  return `${pick(ADJ)} ${pick(ANIMAL)}`;
+}
+
 function newTid() {
   const r = crypto.getRandomValues(new Uint8Array(8));
   return Array.from(r, b => b.toString(16).padStart(2, '0')).join('');
@@ -111,7 +120,7 @@ function relayStats(): RelayStats | null {
 
 @Injectable({ providedIn: 'root' })
 export class TransferService {
-  readonly me = { name: `${pick(ADJ)} ${pick(ANIMAL)}`, kind: detectKind() };
+  readonly me = signal<{ name: string; kind: Kind }>({ name: loadInitialName(), kind: detectKind() });
   readonly peers = signal<Peer[]>([]);
   readonly offers = signal<Offer[]>([]);
   readonly transfers = signal<Transfer[]>([]);
@@ -124,6 +133,7 @@ export class TransferService {
   readonly log = signal<string[]>([]);
 
   private room: any;
+  private sendHelloAction: any;
   private sendOffer: any;
   private sendReply: any;
   private sendChatAction: any;
@@ -135,6 +145,19 @@ export class TransferService {
   private wakeLock: any;
   private outgoing = new Map<string, { file: File; peerId: string }>();
   private incoming = new Map<string, string>();
+
+  setDeviceName(rawName: string) {
+    const cleaned = rawName.replace(/\s+/g, ' ').trim().slice(0, 24);
+    if (!cleaned) return;
+    this.me.update(curr => ({ ...curr, name: cleaned }));
+    try {
+      localStorage.setItem(NAME_STORAGE_KEY, cleaned);
+    } catch { /* ignore */ }
+    this.note(`Display name updated to ${cleaned}`);
+    if (this.room && this.sendHelloAction) {
+      try { this.sendHelloAction(this.me()); } catch { /* ignore */ }
+    }
+  }
 
   notify(text: string) {
     this.message.set(text);
@@ -211,6 +234,7 @@ export class TransferService {
   private teardown() {
     try { this.room?.leave(); } catch { /* ignore */ }
     this.room = undefined;
+    this.sendHelloAction = undefined;
     this.sendChatAction = undefined;
     clearTimeout(this.slowTimer);
     clearInterval(this.pollTimer);
@@ -266,7 +290,7 @@ export class TransferService {
       return;
     }
     this.room = room;
-    this.note(`Joined room ${roomId} as ${this.me.name} (${this.me.kind})`);
+    this.note(`Joined room ${roomId} as ${this.me().name} (${this.me().kind})`);
 
     if (!Array.isArray(room.makeAction('hello'))) {
       try { room.leave(); } catch { /* ignore */ }
@@ -282,6 +306,7 @@ export class TransferService {
     const [sendReply, onReply] = room.makeAction('reply');
     const [sendFile, onFile, onProgress] = room.makeAction('file');
     const [sendChat, onChat] = room.makeAction('chat');
+    this.sendHelloAction = sendHello;
     this.sendOffer = sendOffer;
     this.sendReply = sendReply;
     this.sendChatAction = sendChat;
@@ -299,7 +324,7 @@ export class TransferService {
 
     // Broadcast presence every 3 seconds so laptop/phone never miss each other
     this.helloTimer = setInterval(() => {
-      try { sendHello(this.me); } catch { /* ignore */ }
+      try { sendHello(this.me()); } catch { /* ignore */ }
     }, 3000);
 
     clearTimeout(this.slowTimer);
@@ -313,7 +338,7 @@ export class TransferService {
     room.onPeerJoin((id: string) => {
       this.note('WebRTC peer channel opened with ' + id.slice(0, 6));
       // Multi-burst hello handshake ensures slow-opening desktop channels receive identity
-      const greet = () => { try { sendHello(this.me, id); } catch { /* ignore */ } };
+      const greet = () => { try { sendHello(this.me(), id); } catch { /* ignore */ } };
       greet();
       setTimeout(greet, 600);
       setTimeout(greet, 1800);
@@ -335,7 +360,7 @@ export class TransferService {
       if (isNew) {
         this.note(`Found ${kind}: ${name}`);
         // Immediately reply so the sender discovers us without waiting for the interval
-        try { sendHello(this.me, id); } catch { /* ignore */ }
+        try { sendHello(this.me(), id); } catch { /* ignore */ }
       }
       this.peers.update(l => [...l.filter(p => p.id !== id), { id, name, kind }]);
       this.slow.set(false);
@@ -418,16 +443,17 @@ export class TransferService {
       return;
     }
     const id = newTid();
+    const myName = this.me().name;
     try {
       if (targetPeerId) {
-        this.sendChatAction({ id, senderName: this.me.name, text }, targetPeerId);
+        this.sendChatAction({ id, senderName: myName, text }, targetPeerId);
       } else {
-        this.sendChatAction({ id, senderName: this.me.name, text });
+        this.sendChatAction({ id, senderName: myName, text });
       }
       this.appendChat({
         id,
         peerId: targetPeerId ?? 'all',
-        peerName: this.me.name,
+        peerName: myName,
         text,
         time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         mine: true,

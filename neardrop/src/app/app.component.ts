@@ -28,7 +28,21 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
         </div>
 
         <div class="hdr-right">
-          <div class="me">You are <b>{{ svc.me.name }}</b></div>
+          @if (!editingName()) {
+            <button type="button" class="me me-btn" (click)="startEditName()" title="Click to edit your display name">
+              <span class="me-lbl">You are</span>
+              <b>{{ svc.me().name }}</b>
+              <span class="edit-pen" aria-hidden="true">✎</span>
+            </button>
+          } @else {
+            <div class="me-edit">
+              <input #nameInput maxlength="24" placeholder="Your display name"
+                     [value]="nameDraft()" (input)="onNameInput($event)"
+                     (keyup.enter)="saveDeviceName()" (keyup.escape)="cancelEditName()">
+              <button type="button" class="pri mini-save" [disabled]="!nameDraft().trim()" (click)="saveDeviceName()">Save</button>
+              <button type="button" class="mini" (click)="cancelEditName()" aria-label="Cancel">✕</button>
+            </div>
+          }
           <button class="menu-btn" (click)="menuOpen.set(true)" aria-label="Open menu" title="Menu">
             ☰
           </button>
@@ -85,7 +99,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
         <div class="radar">
           <div class="ring r1"></div><div class="ring r2"></div><div class="ring r3"></div>
           <div class="sweep"></div>
-          <div class="you">{{ icon(svc.me.kind) }}</div>
+          <div class="you">{{ icon(svc.me().kind) }}</div>
           @for (p of svc.peers(); track p.id; let i = $index) {
             <button class="peer" [style.left]="pos(i).x" [style.top]="pos(i).y" [style.--h]="hue(p.name)"
                     (click)="openPeerModal(p, 'files')" (dragover)="$event.preventDefault()" (drop)="drop($event, p)">
@@ -147,8 +161,8 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
           <div class="chat-bar">
             <input maxlength="500" placeholder="Send a quick message to connected devices…"
-                   [value]="mainChatDraft" (input)="onMainChatInput($event)" (keyup.enter)="submitMainChat()">
-            <button class="pri" [disabled]="!mainChatDraft.trim() || !svc.peers().length" (click)="submitMainChat()">Send</button>
+                   [value]="mainChatDraft()" (input)="onMainChatInput($event)" (keyup.enter)="submitMainChat()">
+            <button class="pri" [disabled]="!mainChatDraft().trim() || !svc.peers().length" (click)="submitMainChat()">Send</button>
           </div>
         </div>
       }
@@ -224,7 +238,7 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
             @if (drawerTab() === 'diag') {
               <div class="diag-box">
-                <div class="kv"><span>Your Device</span><b>{{ svc.me.name }} ({{ svc.me.kind }})</b></div>
+                <div class="kv"><span>Your Device</span><b>{{ svc.me().name }} ({{ svc.me().kind }})</b></div>
                 <div class="kv"><span>Room</span><b>{{ svc.roomName() || 'none' }}</b></div>
                 <div class="kv"><span>Signaling servers</span>
                   <b>@if (svc.relays(); as r) { {{ r.open }} of {{ r.total }} connected } @else { unknown }</b></div>
@@ -374,8 +388,8 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
               <div class="chat-composer">
                 <input maxlength="500" placeholder="Type a message to {{ peer.name }}…"
-                       [value]="chatDraft" (input)="onChatInput($event)" (focus)="onChatFocus()" (keyup.enter)="submitChat()">
-                <button class="pri" [disabled]="!chatDraft.trim()" (click)="submitChat()">Send</button>
+                       [value]="chatDraft()" (input)="onChatInput($event)" (focus)="onChatFocus()" (keyup.enter)="submitChat()">
+                <button class="pri" [disabled]="!chatDraft().trim()" (click)="submitChat()">Send</button>
               </div>
             </div>
           }
@@ -396,8 +410,15 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; letter-spacing: -.3px; }
     .brand-icon { width: 32px; height: 32px; flex: none; filter: drop-shadow(0 4px 12px rgba(124,92,255,.35)); }
-    .hdr-right { display: flex; align-items: center; gap: 8px; }
+    .hdr-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
     .me { font-size: 13px; padding: 6px 12px; border-radius: 99px; background: rgba(255,255,255,.09); }
+    .me-btn { border-color: rgba(124,92,255,.4); gap: 5px; max-width: 210px; }
+    .me-btn:hover { border-color: #22d3ee; background: rgba(255,255,255,.14); }
+    .me-btn b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .me-lbl { opacity: .8; flex: none; }
+    .edit-pen { color: #22d3ee; font-size: 12px; flex: none; }
+    .me-edit { display: flex; align-items: center; gap: 5px; }
+    .me-edit input { width: 135px; font: inherit; font-size: 14px; padding: 5px 10px; border-radius: 10px; border: 1px solid #7c5cff; background: rgba(0,0,0,.35); color: inherit; }
     .menu-btn { width: 38px; height: 38px; padding: 0; font-size: 18px; border-radius: 11px; flex: none; }
     .hero { text-align: center; margin: 30px 0 18px; }
     h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -.5px; }
@@ -532,7 +553,9 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
         border-radius: 0;
         border: 0;
       }
-      .me { max-width: 155px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .me-btn { max-width: 165px; }
+      .me-lbl { display: none; }
+      .me-edit input { width: 115px; }
     }
 
     .help h3, .list h3 { margin: 0 0 10px; font-size: 16px; }
@@ -558,8 +581,12 @@ export class AppComponent implements OnInit, OnDestroy {
   svc = inject(TransferService);
   mode = signal<'nearby' | 'code'>('nearby');
   code = '';
-  chatDraft = '';
-  mainChatDraft = '';
+  chatDraft = signal('');
+  mainChatDraft = signal('');
+
+  // Editable display name state
+  editingName = signal(false);
+  nameDraft = signal('');
 
   // Hamburger drawer state
   menuOpen = signal(false);
@@ -600,6 +627,7 @@ export class AppComponent implements OnInit, OnDestroy {
   };
 
   @ViewChild('fi') fi!: ElementRef<HTMLInputElement>;
+  @ViewChild('nameInput') nameInput?: ElementRef<HTMLInputElement>;
   @ViewChild('chatScroll') chatScroll?: ElementRef<HTMLDivElement>;
   @ViewChild('mainChatScroll') mainChatScroll?: ElementRef<HTMLDivElement>;
 
@@ -647,6 +675,31 @@ export class AppComponent implements OnInit, OnDestroy {
     clearTimeout(this.monetagTimer);
     window.visualViewport?.removeEventListener('resize', this.onViewportResize);
     this.svc.leave();
+  }
+
+  startEditName() {
+    this.nameDraft.set(this.svc.me().name);
+    this.editingName.set(true);
+    requestAnimationFrame(() => {
+      this.nameInput?.nativeElement.focus();
+      this.nameInput?.nativeElement.select();
+    });
+  }
+
+  onNameInput(e: Event) {
+    this.nameDraft.set((e.target as HTMLInputElement).value);
+  }
+
+  saveDeviceName() {
+    const trimmed = this.nameDraft().trim();
+    if (trimmed) {
+      this.svc.setDeviceName(trimmed);
+    }
+    this.editingName.set(false);
+  }
+
+  cancelEditName() {
+    this.editingName.set(false);
   }
 
   openPeerModal(p: Peer, tab: 'files' | 'chat' = 'files') {
@@ -712,30 +765,32 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onChatInput(e: Event) {
-    this.chatDraft = (e.target as HTMLInputElement).value;
+    this.chatDraft.set((e.target as HTMLInputElement).value);
   }
 
   onMainChatInput(e: Event) {
-    this.mainChatDraft = (e.target as HTMLInputElement).value;
+    this.mainChatDraft.set((e.target as HTMLInputElement).value);
   }
 
   submitChat() {
     const peer = this.activePeer();
-    if (!peer || !this.chatDraft.trim()) return;
-    this.svc.sendMessage(this.chatDraft, peer.id);
-    this.chatDraft = '';
+    const text = this.chatDraft().trim();
+    if (!peer || !text) return;
+    this.svc.sendMessage(text, peer.id);
+    this.chatDraft.set('');
     requestAnimationFrame(() => this.scrollChatToBottom());
   }
 
   submitMainChat() {
-    if (!this.mainChatDraft.trim()) return;
+    const text = this.mainChatDraft().trim();
+    if (!text) return;
     const peers = this.svc.peers();
     if (peers.length === 1) {
-      this.svc.sendMessage(this.mainChatDraft, peers[0].id);
+      this.svc.sendMessage(text, peers[0].id);
     } else {
-      this.svc.sendMessage(this.mainChatDraft);
+      this.svc.sendMessage(text);
     }
-    this.mainChatDraft = '';
+    this.mainChatDraft.set('');
     requestAnimationFrame(() => this.scrollMainChatToBottom());
   }
 
