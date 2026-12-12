@@ -594,6 +594,7 @@ export class AppComponent implements OnInit, OnDestroy {
   });
 
   private target?: Peer;
+  private monetagTimer?: ReturnType<typeof setTimeout>;
   private onViewportResize = () => {
     this.scrollChatToBottom();
   };
@@ -629,9 +630,21 @@ export class AppComponent implements OnInit, OnDestroy {
     } else {
       this.svc.joinNearby();
     }
+
+    // Load Monetag Vignette Banner 4 seconds after launch or refresh
+    this.monetagTimer = setTimeout(() => {
+      if (!this.activePeer() && !this.menuOpen() && !document.getElementById('monetag-vignette')) {
+        const s = document.createElement('script');
+        s.id = 'monetag-vignette';
+        s.dataset['zone'] = '12476200';
+        s.src = 'https://n6wxm.com/vignette.min.js';
+        ([document.documentElement, document.body].filter(Boolean).pop() as HTMLElement).appendChild(s);
+      }
+    }, 4000);
   }
 
   ngOnDestroy() {
+    clearTimeout(this.monetagTimer);
     window.visualViewport?.removeEventListener('resize', this.onViewportResize);
     this.svc.leave();
   }
