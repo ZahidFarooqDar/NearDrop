@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://neardropservice.onrender.com/sitemap.xml

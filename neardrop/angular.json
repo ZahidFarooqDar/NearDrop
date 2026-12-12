@@ -15,22 +15,40 @@
             "outputPath": "dist/neardrop",
             "index": "src/index.html",
             "browser": "src/main.ts",
-            "polyfills": ["zone.js"],
+            "polyfills": [
+              "zone.js"
+            ],
             "tsConfig": "tsconfig.app.json",
-            "assets": ["src/sw.js"],
-            "styles": ["src/styles.scss"]
+            "assets": [
+              "src/googleb49703b6d811cbba.html",
+              "src/robots.txt",
+              "src/sitemap.xml"
+            ],
+            "styles": [
+              "src/styles.scss"
+            ]
           },
           "configurations": {
-            "production": { "outputHashing": "all" },
-            "development": { "optimization": false, "extractLicenses": false, "sourceMap": true }
+            "production": {
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
           },
           "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular-devkit/build-angular:dev-server",
           "configurations": {
-            "production": { "buildTarget": "neardrop:build:production" },
-            "development": { "buildTarget": "neardrop:build:development" }
+            "production": {
+              "buildTarget": "neardrop:build:production"
+            },
+            "development": {
+              "buildTarget": "neardrop:build:development"
+            }
           },
           "defaultConfiguration": "development"
         }
