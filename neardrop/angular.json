@@ -22,7 +22,8 @@
             "assets": [
               "src/googleb49703b6d811cbba.html",
               "src/robots.txt",
-              "src/sitemap.xml"
+              "src/sitemap.xml",
+              "src/favicon.png"
             ],
             "styles": [
               "src/styles.scss"
