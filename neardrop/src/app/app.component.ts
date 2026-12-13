@@ -668,7 +668,7 @@ export class AppComponent implements OnInit, OnDestroy {
         s.src = 'https://n6wxm.com/vignette.min.js';
         ([document.documentElement, document.body].filter(Boolean).pop() as HTMLElement).appendChild(s);
       }
-    }, 4000);
+    }, 10000);
   }
 
   ngOnDestroy() {
