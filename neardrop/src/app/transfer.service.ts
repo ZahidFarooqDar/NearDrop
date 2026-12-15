@@ -184,11 +184,11 @@ export class TransferService {
       if (token !== this.token) return;
       hex = await hash('neardrop:' + ip);
       if (token !== this.token) return;
-      this.note('Same Wi-Fi mode, public IP detected');
+      this.note('Same Wi-Fi mode, public IPv4 detected');
     } catch {
       if (token !== this.token) return;
       this.status.set('error');
-      this.note('Could not detect public IP');
+      this.note('Could not detect public IPv4');
       this.notify("Couldn't detect your network. Use a room code instead.");
       return;
     }
@@ -210,25 +210,23 @@ export class TransferService {
   }
 
   private async publicIp(): Promise<string> {
-    const sources: [string, 'json' | 'text' | 'trace'][] = [
+    // Strictly query IPv4-only endpoints so phones (IPv6-preferred) and laptops (IPv4-preferred)
+    // always compute the exact same 'wifi-<hash>' room ID on the same network.
+    const ipv4Sources: [string, 'json' | 'text'][] = [
       ['https://api4.ipify.org?format=json', 'json'],
-      ['https://api.ipify.org?format=json', 'json'],
       ['https://ipv4.icanhazip.com', 'text'],
-      ['https://www.cloudflare.com/cdn-cgi/trace', 'trace'],
+      ['https://v4.ident.me', 'text'],
+      ['https://api.ipify.org?format=json', 'json'],
     ];
-    for (const [url, kind] of sources) {
+    for (const [url, kind] of ipv4Sources) {
       try {
-        const res = await fetch(url, { signal: AbortSignal.timeout(4000), cache: 'no-store' });
+        const res = await fetch(url, { signal: AbortSignal.timeout(4500), cache: 'no-store' });
         if (!res.ok) continue;
-        if (kind === 'json') { const ip = (await res.json()).ip; if (ip) return ip; }
-        else if (kind === 'text') { const ip = (await res.text()).trim(); if (ip) return ip; }
-        else {
-          const m = (await res.text()).match(/^ip=(.+)$/m);
-          if (m) return m[1].trim();
-        }
-      } catch { /* try next source */ }
+        const ip = kind === 'json' ? String((await res.json()).ip ?? '').trim() : (await res.text()).trim();
+        if (/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) return ip;
+      } catch { /* try next IPv4 source */ }
     }
-    throw new Error('no ip');
+    throw new Error('no ipv4');
   }
 
   private teardown() {
@@ -272,10 +270,10 @@ export class TransferService {
       appId: 'neardrop-app-2026',
       rtcConfig: {
         iceServers: ICE_SERVERS,
-        iceCandidatePoolSize: 4,
+        iceCandidatePoolSize: 6,
       },
       relayUrls: NOSTR_RELAYS,
-      relayRedundancy: 3,
+      relayRedundancy: NOSTR_RELAYS.length,
       trackerUrls: TRACKERS,
     };
 
