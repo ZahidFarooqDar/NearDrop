@@ -481,8 +481,15 @@ export class TransferService {
 
   send(peer: Peer, file: File) {
     if (!this.room) { this.notify('Not connected yet.'); return; }
-    if (file.size > MAX_SIZE) { this.notify('That file is over 100 MB.'); return; }
-    if (file.size === 0) { this.notify('That file is empty.'); return; }
+    if (file.size > MAX_SIZE) {
+      const mb = (file.size / (1024 * 1024)).toFixed(1);
+      this.notify(`⚠️ "${file.name}" is ${mb} MB. NearDrop supports files up to 100 MB—please choose a smaller file or compress it first.`);
+      return;
+    }
+    if (file.size === 0) {
+      this.notify(`⚠️ "${file.name}" is empty (0 KB) and can't be sent.`);
+      return;
+    }
     const id = newTid();
     this.outgoing.set(id, { file, peerId: peer.id });
     this.pushTransfer({

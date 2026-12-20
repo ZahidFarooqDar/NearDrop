@@ -573,7 +573,22 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
     .foot { text-align: center; color: #8d92b8; font-size: 13px; margin-top: 22px; line-height: 1.5; }
     .foot a { color: #bcc1e4; text-decoration: underline; }
     .foot a:hover { color: #22d3ee; }
-    .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #1b1f3d; border: 1px solid #7c5cff; padding: 11px 18px; border-radius: 14px; max-width: 90%; z-index: 60; }
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      background: #1b1f3d;
+      border: 1px solid #7c5cff;
+      padding: 12px 18px;
+      border-radius: 14px;
+      max-width: min(440px, 92%);
+      text-align: center;
+      font-size: 14px;
+      line-height: 1.45;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+      z-index: 60;
+    }
     @media (prefers-reduced-motion: reduce) { .sweep, .you, .drawer { animation: none; } }
   `]
 })
@@ -659,7 +674,7 @@ export class AppComponent implements OnInit, OnDestroy {
       this.svc.joinNearby();
     }
 
-    // Load Monetag Vignette Banner 4 seconds after launch or refresh
+    // Load Monetag Vignette Banner 10 seconds after launch or refresh
     this.monetagTimer = setTimeout(() => {
       if (!this.activePeer() && !this.menuOpen() && !document.getElementById('monetag-vignette')) {
         const s = document.createElement('script');
