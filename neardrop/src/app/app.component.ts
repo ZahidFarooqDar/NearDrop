@@ -186,7 +186,8 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
 
       <p class="foot">
         Encrypted in transit. Files are sent directly between devices whenever the network allows it ·
-        <a href="https://zahidfarooq.netlify.app/" target="_blank" rel="noopener noreferrer">Built by Zahid Farooq</a>
+        Private chat is also enabled ·
+        <a href="https://corevision.netlify.app/" target="_blank" rel="noopener noreferrer">Built by Core Vision Services</a>
       </p>
     </main>
 
@@ -253,9 +254,9 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no look-alike characte
               <div class="service-box">
                 <span class="badge">Core Vision Software Development</span>
                 <h4>Want a custom website or web app?</h4>
-                <p>Built by <b>Zahid Farooq</b>. Need a custom business website, SaaS product, API backend, or real-time web application?</p>
-                <a class="pri full-btn" href="https://zahidfarooq.netlify.app/" target="_blank" rel="noopener noreferrer">
-                  Contact &amp; View Portfolio ↗
+                <p>Built by <b>Core Vision Services</b>. Need a custom business website, SaaS product, API backend, or real-time web application?</p>
+                <a class="pri full-btn" href="https://corevision.netlify.app/" target="_blank" rel="noopener noreferrer">
+                  Visit Core Vision Services ↗
                 </a>
               </div>
             }
